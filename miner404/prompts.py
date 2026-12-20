@@ -46,7 +46,7 @@ _GUIDANCE_CHAIN = """## How to build it
 - Reconstruct only the main object; ignore background, ground, shadows and reflections.
 - Match the silhouette and proportions first (estimate each part relative to the largest dimension), then
   reproduce counts of repeated features exactly (legs, spokes, ribs, buttons, numerals, windows...).
-- Be thorough: a complete module is usually 6,000 to 8,000 tokens of code. Spend that on what the photo shows: every
+- Be thorough: aim for 6,000 to 8,000 tokens of code. Spend that on what the photo shows: every
   distinct part, accurate profiles, bevels, rims, seams, handles, holes, feet, and printed patterns or labels (a small
   DataTexture on the right face). Use helper functions and loops, so the length goes into detail and not repetition.
 - Copy the details a viewer would name first: visible text and logos letter by letter, rows of stones, chain links,
@@ -54,7 +54,6 @@ _GUIDANCE_CHAIN = """## How to build it
 - Match colors from the image as hex values, keeping their hue and saturation; do not wash them out. Between two
   shades, take the deeper one in the bright light, but avoid near-black: use at least about #2a2a2a for black parts.
 - Metals: metalness about 0.5-0.6, low roughness and a light base color (silver around #c0c0c0, gold around #d4a64a).
-  Silver at metalness 1.0 is about a tenth darker than at 0.6.
 - Glass and clear plastic: transparent: true with opacity 0.35-0.6, a visible tint and visible rims, so the object
   stays visible on a white background.
 - Use smooth, well-tessellated forms for organic shapes (LatheGeometry profiles, scaled spheres, CapsuleGeometry,
@@ -81,7 +80,6 @@ GENERATE_CHAIN = "\n\n".join([
     _GUIDANCE_CHAIN,
 ])
 
-# System text for a photo that shows a long thin object slanting across it (chosen by photo.slanted_long_object, no calls).
 _SLANT_ANCHOR = "- Scale only uniformly:"
 _SLANT = ("- A long thin object that itself runs diagonally across the photo (a utensil, tool, rod, tube or handheld device)\n"
           "  keeps the slant the photo shows. Build it along X as above, then turn the whole object about the Z axis by the\n"
@@ -122,28 +120,14 @@ code), then exactly one ```javascript fenced code block with the complete improv
 Current module:
 {source}"""
 
-# rounds 3 and 5, every photo: what to fix first after pose and proportions, and the details most often left out
 PLAYBOOK = (
-    '\n\nAfter pose and proportions (points 1 and 2 above), the differences from the photo that cost the '
-    'most, measured on recorded judge decisions. Use them to choose what to fix now:\n'
-    '- First: something replaced by a different thing: a part of another shape (round for oval, a '
-    'straight bar for a ring, flat for domed), a plain face where the photo has a pattern or engraving, a '
-    'different motif or item. Rebuild it as the photo has it.\n'
-    '- Next: anything of the object that the photo shows and the model lacks: a whole part or a small '
-    'detail. A missing detail costs as much as a missing part.\n'
-    '- Next: anything simplified: a pattern, print, grain or relief reduced to a flat color; a part '
-    "thinner, shorter or smaller than in the photo. Give it the photo's detail and its photo size, not "
-    'more.\n'
-    "- Last: a part whose hue or lightness is not the photo's. Correct that part's color only, with no "
-    'more shine or metal than the photo shows.\n'
-    'What models most often leave out, from the same decisions. Look for each kind in the photo and build '
-    'every one it shows, where the photo has it:\n'
-    "- lettering, logos, labels and brand marks, with the photo's own characters and shapes;\n"
-    '- small fittings: rivets, buttons, clasps, clips, seams, cords, bows, spouts;\n'
-    '- surface relief and texture: embossing, carving, embroidery, stitching, a brushed or woven finish, '
-    'spots and wear;\n'
-    '- where a part sits: left or right, front or back, inside or outside, and what it is next to.\n'
-    'Add no part, mark or lettering that the photo does not show.')
+    "\n\nWhat matters most when the model is compared with the photo, in this order. Use it to choose what to fix now:\n"
+    "- First: put each key part where the photo has it and at the photo's angle. Even a small shift or a slightly wrong "
+    "tilt of a key part shows, so move and turn parts boldly until they line up with the photo.\n"
+    "- Next: give a key part its photo size when it is plainly off. When in doubt stay a little smaller, not bigger.\n"
+    "- Avoid: a part the photo does not show, deleting a part the photo has, a simplified pattern or print, a shifted "
+    "hue, a washed-out color, a changed lightness, more shine or metal than the photo.\n"
+    "- Spend no edit on tiny parts that hardly show at the size of the photo.")
 
 REWRITE_FOCUS = {
     "": "",
@@ -310,7 +294,7 @@ code), then edits to the current module, not a new module, as one or more blocks
 Copy the SEARCH lines character for character, with their indentation, and take enough of them that they occur only
 once in the module. Blocks are applied one after another. An empty replacement deletes the lines. To add code, put the
 line just before it in SEARCH and repeat that line at the top of the replacement. If most of the module has to change
-(for example the whole pose or the overall proportions), return the complete module in exactly one ```javascript fenced
+(the whole pose or the overall proportions), return the complete module in exactly one ```javascript fenced
 code block instead of blocks.''')
 assert REWRITE_PATCH != REWRITE
 _RETURN_ONLY = "Return only the JavaScript module: no Markdown fences, no explanation."
@@ -369,7 +353,7 @@ JUDGE_SYSTEM = ("You are a specialized 3D model evaluation system.\nAnalyze visu
 JUDGE_USER = ("You see two 3D models rendered from {angle_desc}.\nThe reference image shows the target object.\n\n"
               "Which model is a more faithful 3D reproduction of the reference?\n\nPenalty 0-10:\n0 = Perfect match to reference\n"
               "3 = Minor issues (slight shape differences, missing small details)\n5 = Moderate issues (wrong style, significant details missing)\n"
-              "7 = Major issues (wrong category but related, e.g. chair vs stool)\n10 = Completely wrong object\n\n"
+              "7 = Major issues (wrong category but related)\n10 = Completely wrong object\n\n"
               'Output: {{"penalty_1": <0-10>, "penalty_2": <0-10>, "issues": "<brief>"}}')
 
 
@@ -406,7 +390,7 @@ _GRID_ITEM_DARK = """5. The grid: every part must stay recognizable and keep its
 
 
 def rewrite_template(kind: str, keep_dark: bool) -> str:
-    text = {"full": REWRITE, "patch": REWRITE_PATCH}[kind]
+    text = {"full": REWRITE, "patch": REWRITE_PATCH, "lines": REWRITE_LINES}[kind]
     return text.replace(_GRID_ITEM, _GRID_ITEM_DARK, 1) if keep_dark else text
 
 
@@ -419,7 +403,7 @@ TR_USER = ("List every piece of visible text, number, logo lettering, label or m
            "exactly as printed, letter by letter, even if the spelling looks unusual or the words are not real; do not correct, "
            "complete or translate it. For each item give: text (exact), where (which part and which face of the object), colour "
            "(of the letters and of what is behind them), style (serif, sans, script, bold, engraved, embossed, printed ...), and "
-           "size (letter height relative to that part, for example 'about one tenth of the label height'). Leave out text that is "
+           "size (letter height relative to that part). Leave out text that is "
            "not on the object. Return an empty list when there is none.")
 
 
@@ -447,12 +431,10 @@ def tr_schema() -> dict:
         "type": "object", "additionalProperties": False, "required": ["texts"],
         "properties": {"texts": {"type": "array", "items": item}}}}}
 
-# port_dg: sent only with a re-sent draft after every draft failed (globe stem 12-12)
 DRAFT_GUARD = ("Keep the module compact and finish it: never type out long lists of coordinates, outlines or data "
                "(map or coastline outlines, contours, point clouds, glyph paths, pixel tables). Build such patterns "
                "from a few procedural curves, loops, noise or a short table of at most about 30 points.")
 
-# mtg (port_mtg.py): the materials focus with the metal/glass/white sentence, used only when the photo's outline mask fails
 REWRITE_FOCUS["materials_m"] = REWRITE_FOCUS["materials"].replace(
     " Keep the geometry as it is.",
     " Metal, glass and white or very light parts must stay readable against a plain light background: polished metal shows "
@@ -461,44 +443,71 @@ REWRITE_FOCUS["materials_m"] = REWRITE_FOCUS["materials"].replace(
     "Keep the geometry as it is.", 1)
 assert REWRITE_FOCUS["materials_m"] != REWRITE_FOCUS["materials"]
 
-# skc (port_skc.py, user order 12-13): round-1 focus that fixes the shape and keeps/fixes colours
 REWRITE_FOCUS["shapekc"] = "\n\nIn this rewrite, spend most of your effort on items 1 and 2: pose, silhouette and proportions, and add any major part that is missing. At the same time keep every part's color and material matching the target: keep colors that already match exactly, and correct any color, metal or transparency that plainly differs from the target."
 
+FAC_DOC = """
 
-# sfx: the end side check (pipeline.side_fix): the judge's side views of the chosen module against its own front-left view
-SIDE_SYSTEM = "You check whether one 3D model is still a solid object from the side, the back, and the top. Reply with JSON only."
+## Factory library (already in the module: do not define or copy it)
 
-SIDE_USER = """The first image is the reference photo. The second image is this one 3D model from slightly left of the front, on white. The next four images are that same model, in this order: the right side, the back, the left side, and directly above.
+A tested helper library is prepended to your module automatically. Start generate() with `const F = factory404(THREE);`
+and build with it, so your code goes into the object's parts, proportions and details instead of plumbing. Use your own
+THREE code wherever a part needs a shape the library does not give. Every call is deterministic. Sizes are in your own
+units; positions are [x, y, z] arrays; colors are hex numbers.
 
-Compare each of those four views with the front view of the same model. Mark a view garbage only when one of these is clearly true:
-- it is paper-thin, flat, or empty in a way that cannot be a solid version of the front
-- the object is missing, cut away, or replaced by a box, wall, floor, or other unrelated geometry
-- it shows a completely different object from the front
+Materials and surfaces (judges see fine surface detail: give every visible material its real surface):
+- `F.mat(color, {kind, color2, rough, metal, bump, repeat, scale, seed, contrast, clearcoat, sheen, opacity, side, emissive, map})`
+  -> cached MeshStandard/Physical material. `kind` adds a procedural color texture plus a matching bump map:
+  plain noise wood fabric knit leather brushed plastic rubber stone concrete paper ceramic stripes checker grid dots
+  tiles quilt perforated scales bark fur. Without `color2` the texture varies a little around `color`; with `color2`
+  (the darker/recessed shade) the pattern runs between the two; `repeat` (number or [u, v]) tiles it; `scale` changes the
+  pattern frequency (0.5 = coarser); `bump` = bump strength (default 0.6, 0 = none); `contrast` scales the color
+  variation; `opacity` < 1 = transparent; `side: 'double'` for open thin sheets; `clearcoat` (0-1) for glossy
+  lacquer/ceramic; `map` = your own DataTexture instead of a kind.
+- `F.paint(size, bgColor, (set, rect, disc, n) => {...})` -> DataTexture for labels, prints, dials, logos: `set(x, y, hex)`,
+  `rect(x0, y0, x1, y1, hex)`, `disc(cx, cy, r, hex)`; pixel y runs downward. Use with `F.mat(0xffffff, {map})`.
+- `F.tex(kind, {color, color2, size, repeat, scale})` -> {map, bump} if you need the raw textures. Texture memory is
+  limited (4 MB): each kind at the default size 256 costs 0.5 MB, so use at most about six textured kinds, `size: 128` for small parts.
 
-Mark it ok when the silhouette changes only because of the camera, when the back shows an interior the front hides, when a hidden side has less detail, or when a long or flat object looks thin from the side. A different camera angle is not an error.
+Geometry (all return BufferGeometry with UVs and normals):
+- `F.rbox(w, h, d, r, seg)` box with rounded edges of radius r. `F.cushion(w, h, d, puff, r)` soft bulging pad/seat/pillow.
+- `F.extrude(outline, depth, bevel, holes)` flat part from a 2D outline (array of [x, y] or a THREE.Shape), centered on z,
+  rounded bevel; `holes` = arrays of [x, y] for real through-openings. Outlines: `F.rrectPts(w, h, r)`, `F.circlePts(r, n, cx, cy)`,
+  or your own points. `F.shape(pts, holes)` -> THREE.Shape.
+- `F.lathe([[radius, y], ...], {wall, seg, smooth, closed})` turned/round part from a bottom-to-top profile, spline-smoothed;
+  `wall: t` makes a hollow vessel (cup, bowl, vase, pot, lampshade) with real wall thickness t, a rounded rim and a floor.
+- `F.tube([[x, y, z], ...], r, {closed, seg, rseg, tension})` smooth tube through points (handles, cables, frames, rails,
+  rims, straps); r may be a function t -> radius (0..1 along the tube) for tapering.
+- `F.loft([{y, w, d, r, x, z}, ...], n)` smooth body through stacked rounded-rectangle cross-sections (bodies, bottles,
+  shoes, seats, hulls, handles); r = corner radius of each section.
+- `F.blob(sx, sy, sz, amp, seed)` organic ellipsoid with noise bumps (rocks, food, animal parts, foliage clumps).
+- `F.deform(geometry, (v, i) => {...})` displace vertices of any well-segmented geometry (bend, taper, twist, dent, wave).
+- `F.noise(x, y, seed)`, `F.fbm(x, y, seed, octaves)`, `F.hash(x, y, seed)` deterministic 0..1 noise for your own code.
 
-Return one entry for each view, in order."""
-
-SIDE_SCHEMA = {"format": {"type": "json_schema", "name": "side_check", "strict": True, "schema": {
-    "type": "object", "additionalProperties": False, "required": ["views"],
-    "properties": {"views": {"type": "array", "items": {
-        "type": "object", "additionalProperties": False, "required": ["view", "verdict", "reason"],
-        "properties": {
-            "view": {"type": "string", "enum": ["right", "back", "left", "top"]},
-            "verdict": {"type": "string", "enum": ["ok", "garbage"]},
-            "reason": {"type": "string"},
-        },
-    }}}}}}
-
-_SIDE_NAME = {"right": "the right side", "back": "the back", "left": "the left side", "top": "directly above"}
+Placement:
+- `F.add(parent, geometryOrMesh, material, [x, y, z], [rx, ry, rz], scale)` -> Mesh added to parent.
+- `F.rod(a, b, r, material, r2)` -> cylinder Mesh from point a to point b (legs, spokes, struts, pins); add it yourself.
+- `F.group(parent, [x, y, z], [rx, ry, rz])` -> Group. `F.repeat(parent, geometry, material, n, (i, dummy) => {...})` one
+  InstancedMesh: set dummy.position/rotation/scale per copy (bolts, buttons, slats, keys, studs, stones).
+  `F.ring(parent, geometry, material, n, radius, y, a0)` n copies around the Y axis facing out.
+- `F.seam(parent, [[x, y, z], ...], width, color)` thin dark groove/stitch/panel-gap line along points."""
 
 
-def side_fix_note(faults: list[tuple[str, str]]) -> str:
-    """sfx: the patch request's note (focus slot) for the views the side check marked garbage."""
-    lines = [f"- {_SIDE_NAME.get(view, view)}: {reason or 'it does not show a solid version of the front'}"
-             for view, reason in faults]
-    return ("\n\nThe right side, the back, the left side, and the top of this module were rendered and checked against "
-            "its own front-left view. These views are wrong and must be rebuilt:\n" + "\n".join(lines) + "\n"
-            "Build the solid sides, back, and top that the front view and the photo imply. Do not add a floor, wall, "
-            "box, or backdrop. Do not change the front silhouette, the pose, the colors, or the materials. The last four "
-            "images of this request are the right side, the back, the left side, and the top, in that order.")
+_SEARCH_FORMAT = REWRITE_PATCH[REWRITE_PATCH.index("<<<<<<< SEARCH"):REWRITE_PATCH.index("If most of the module has to change")]
+_LINES_FORMAT = """<<<<<<< LINES 120-134
+(how line 120 starts, at most 30 characters)
+(how line 134 starts, at most 30 characters)
+=======
+(the lines that replace lines 120 to 134)
+>>>>>>> REPLACE
+Every line of the current module below starts with its number and a bar. The numbers are not part of the code: leave them
+out of the replacement lines. Both numbers are included in the range, and they always mean the module as printed here,
+whatever the other blocks do. For a single line write LINES 120 and one quoted start. Ranges must not overlap. Do not
+copy the old lines beyond the quoted starts. An empty replacement deletes the lines. To add code after line 120, replace
+line 120 with itself followed by the new lines. Keep the ranges tight: one block for each place that changes.
+"""
+REWRITE_LINES = REWRITE_PATCH.replace(_SEARCH_FORMAT, _LINES_FORMAT, 1)
+assert REWRITE_LINES != REWRITE_PATCH and "SEARCH" not in REWRITE_LINES
+
+
+def lines_instructions(instructions: str) -> str:
+    return patch_instructions(instructions).replace("SEARCH/REPLACE edit blocks", "LINES/REPLACE edit blocks")
